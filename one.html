@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CoastalWatch — JS Prototype</title>
+
+  <!-- Tailwind CDN for quick styling (development/demo) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+
+  <style>
+    /* small tweak */
+     :root {
+      --primary-dark-blue: #712fe1;
+      --secondary-blue: #1e4587;
+      --accent-blue: #034078;
+      --alert-orange: #FF7F11;
+      --light-gray: #F5F5F5;
+      --text-color-dark: #333;
+      --text-color-light: #EEE;
+    }
+
+    /* General Styles */
+    body {
+      margin: 0;
+      font-family: 'Poppins', sans-serif;
+      background: var(--light-gray);
+      color: var(--text-color-dark);
+      line-height: 1.6;
+    }
+
+    a {
+      text-decoration: none;
+      color: var(--accent-blue);
+      transition: color 0.3s ease;
+    }
+
+    a:hover {
+      color: var(--primary-dark-blue);
+    }
+
+    /* Top Bar */
+    .top-bar {
+      background: var(--primary-dark-blue);
+      color: var(--text-color-light);
+      padding: 10px 25px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+
+    .top-bar .left-content,
+    .top-bar .right-content {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+
+    .top-bar a {
+      color: var(--light-gray);
+      margin: 0;
+      padding: 5px 8px;
+      border-radius: 4px;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+
+    .top-bar a:hover {
+      color: white;
+      background: var(--accent-blue);
+    }
+
+    #dateTime {
+      font-weight: 500;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Language Dropdown */
+    .language-selector {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .language-selector label {
+      font-size: 16px;
+      color: var(--light-gray);
+    }
+
+    .language-selector select {
+      padding: 5px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--accent-blue);
+      font-size: 13px;
+      background: var(--accent-blue);
+      color: white;
+      font-weight: 500;
+      cursor: pointer;
+      appearance: none; /* Remove default arrow */
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2212%22%20height%3D%2212%22%20viewBox%3D%220%200%2012%2012%22%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M10.293%203.293L6%207.586L1.707%203.293A1%201%200%2000.293%204.707L5.293%209.707A1%201%200%20006%2010.414L6.707%209.707L11.707%204.707A1%201%200%200010.293%203.293Z%22%2F%3E%3C%2Fsvg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+      padding-right: 25px; /* Make space for the arrow */
+    }
+
+    .language-selector select:focus {
+      outline: none;
+      border-color: var(--alert-orange);
+      box-shadow: 0 0 0 2px rgba(255,127,17,0.3);
+    }
+    #map { height: 600px; min-height: 400px; }
+  </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen">
+  <header class="bg-[#20398a] text-white p-4 flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold" data-translate="title">Paralay</h1>
+      <div class="text-sm opacity-80">Real-time crowdsourced ocean hazard reporting</div>
+    </div>
+    <div class="flex items-center gap-3">
+      <select id="roleSelect" class="rounded p-1 text-sm text-black">
+        <option value="citizen">Citizen</option>
+        <option value="official">Official</option>
+        <option value="analyst">Analyst</option>
+      </select>
+      <button id="connectBtn" class="bg-orange-400 px-3 py-1 rounded text-sm">Connect to INCOIS</button>
+    </div>
+  </header>
+
+  <main class="p-4 grid grid-cols-4 gap-4">
+    <!-- left column: forms -->
+    <section class="col-span-1 space-y-3">
+      <div class="bg-white p-3 rounded shadow">
+        <h2 class="font-semibold">Submit report</h2>
+        <form id="reportForm" class="space-y-2 mt-2">
+          <div class="flex gap-2">
+            <select id="reportType" class="p-1 rounded border w-2/3">
+              <option value="observation">Observation</option>
+              <option value="damage">Damage</option>
+              <option value="request_assist">Request assistance</option>
+            </select>
+            <button type="button" id="useLocation" class="ml-auto text-sm text-blue-600 underline">Use current location</button>
+          </div>
+
+          <textarea id="reportText" placeholder="Describe what you observed (unusual tide, large waves...)" class="w-full p-2 border rounded h-28"></textarea>
+
+          <div class="flex gap-2 items-center">
+            <input id="mediaInput" type="file" accept="image/*,video/*" />
+            <img id="mediaPreview" class="h-16 rounded hidden" alt="preview" />
+          </div>
+
+          <div class="flex gap-2">
+            <input id="latInput" class="p-1 border rounded w-1/2" placeholder="Latitude" />
+            <input id="lngInput" class="p-1 border rounded w-1/2" placeholder="Longitude" />
+          </div>
+
+          <div class="flex justify-end">
+            <button class="bg-[#20398a] text-white px-3 py-1 rounded" type="submit">Submit Report</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white p-3 rounded shadow">
+        <h2 class="font-semibold">Social feed ingestion (demo)</h2>
+        <textarea id="socialText" class="w-full p-2 border rounded h-20 mt-2" placeholder="Paste a public tweet/post/comment"></textarea>
+        <div class="flex justify-end mt-2">
+          <button id="addSocial" class="px-3 py-1 bg-[#1e4587] text-white rounded">Add post</button>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded shadow">
+        <h2 class="font-semibold">Filters</h2>
+        <div class="mt-2 space-y-2">
+          <select id="filterType" class="w-full p-1 border rounded">
+            <option value="all">All types</option>
+            <option value="observation">Observation</option>
+            <option value="damage">Damage</option>
+            <option value="request_assist">Request</option>
+            <option value="social">Social</option>
+          </select>
+          <input id="filterQuery" placeholder="Search text..." class="w-full p-1 border rounded" />
+          <div class="flex gap-2">
+            <input type="date" id="filterFrom" class="p-1 border rounded w-1/2" />
+            <input type="date" id="filterTo" class="p-1 border rounded w-1/2" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-3 rounded shadow">
+        <div class="text-sm text-gray-700">Role: <span id="roleLabel">citizen</span></div>
+        <div id="roleTools" class="mt-2 text-xs text-gray-600"></div>
+      </div>
+    </section>
+
+    <!-- main column: dashboard + map -->
+    <section class="col-span-3 space-y-3">
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white rounded shadow p-3">
+          <div class="text-sm text-gray-600">Total reports</div>
+          <div id="totalCount" class="text-2xl font-semibold">0</div>
+          <div class="text-xs text-gray-400">verified: <span id="verifiedCount">0</span></div>
+        </div>
+        <div class="bg-white rounded shadow p-3">
+          <div class="text-sm text-gray-600">Top detected hazard</div>
+          <div id="topHazard" class="text-2xl font-semibold">—</div>
+        </div>
+        <div class="bg-white rounded shadow p-3">
+          <div class="text-sm text-gray-600">Sentiment</div>
+          <div class="mt-2 flex gap-2">
+            <div class="p-2 bg-gray-50 rounded">Pos: <span id="posCount">0</span></div>
+            <div class="p-2 bg-gray-50 rounded">Neu: <span id="neuCount">0</span></div>
+            <div class="p-2 bg-gray-50 rounded">Neg: <span id="negCount">0</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="map" class="rounded overflow-hidden shadow"></div>
+
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white p-3 rounded shadow">
+          <div class="text-sm text-gray-600">Recent reports</div>
+          <ul id="recentReports" class="mt-2 space-y-2 max-h-48 overflow-auto"></ul>
+        </div>
+        <div class="bg-white p-3 rounded shadow">
+          <div class="text-sm text-gray-600">Social posts</div>
+          <ul id="socialList" class="mt-2 space-y-2 max-h-48 overflow-auto"></ul>
+        </div>
+        <div class="bg-white p-3 rounded shadow">
+          <div class="text-sm text-gray-600">Integration</div>
+          <div class="mt-2 text-xs">This frontend expects APIs for:
+            <ul class="list-disc pl-5 mt-2 text-xs">
+              <li>POST /api/reports</li>
+              <li>GET /api/reports?bbox=...</li>
+              <li>Social ingestion webhook</li>
+              <li>NLP analysis (keyword extraction / sentiment)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="text-center text-xs text-gray-500 p-3">CoastalWatch prototype • Demo only. Replace local storage with secure backend & authentication for production.</footer>
+
+  <!-- Script: core logic -->
+   <script src="scriptt/time.js"></script>
+   <script src="scriptt/language.js"></script>
+  <script>
+    // ---------- Storage keys ----------
+    const STORAGE_KEY = 'coastalwatch_reports_v1';
+    const SOCIAL_KEY = 'coastalwatch_social_v1';
+
+    // ---------- Simple NLP helpers (keyword-based) ----------
+    const HAZARD_KEYWORDS = {
+      tsunami: ['tsunami', 'large wave', 'inundation'],
+      storm_surge: ['surge', 'storm surge', 'flooding', 'flood'],
+      high_waves: ['high waves', 'swell', 'big waves', 'rough sea'],
+      abnormal_tide: ['high tide', 'low tide', 'unusual tide'],
+    };
+
+    function detectHazardFromText(text) {
+      const t = (text || '').toLowerCase();
+      const detected = new Set();
+      Object.entries(HAZARD_KEYWORDS).forEach(([k, arr]) => {
+        for (const kw of arr) if (t.includes(kw)) detected.add(k);
+      });
+      return Array.from(detected);
+    }
+
+    function simpleSentiment(text) {
+      const neg = ['danger', 'urgent', 'help', 'flood', 'damage', 'panic', 'stranded'];
+      const pos = ['ok', 'safe', 'calm', 'fine', 'resolved'];
+      const t = (text || '').toLowerCase();
+      let score = 0;
+      neg.forEach(w => { if (t.includes(w)) score -= 1; });
+      pos.forEach(w => { if (t.includes(w)) score += 1; });
+      if (score <= -1) return 'negative';
+      if (score >= 1) return 'positive';
+      return 'neutral';
+    }
+
+    // ---------- Load/save ----------
+    function loadReports() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch (e) {
+        console.error(e);
+        return [];
+      }
+    }
+    function saveReports(arr) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+    }
+    function loadSocial() {
+      try {
+        const raw = localStorage.getItem(SOCIAL_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch { return []; }
+    }
+    function saveSocial(arr) {
+      localStorage.setItem(SOCIAL_KEY, JSON.stringify(arr));
+    }
+
+    // ---------- State ----------
+    let reports = loadReports(); // each: {id,text,lat,lng,createdAt,media,type,hazardTags,sentiment,verified,source}
+    let social = loadSocial();   // each: {id,text,createdAt,source,hazardTags,sentiment}
+    let map, markerLayer, hotspotLayer;
+
+    // ---------- UI refs ----------
+    const roleSelect = document.getElementById('roleSelect');
+    const roleLabel = document.getElementById('roleLabel');
+    const roleTools = document.getElementById('roleTools');
+    const reportForm = document.getElementById('reportForm');
+    const reportText = document.getElementById('reportText');
+    const reportType = document.getElementById('reportType');
+    const mediaInput = document.getElementById('mediaInput');
+    const mediaPreview = document.getElementById('mediaPreview');
+    const latInput = document.getElementById('latInput');
+    const lngInput = document.getElementById('lngInput');
+    const useLocationBtn = document.getElementById('useLocation');
+    const addSocialBtn = document.getElementById('addSocial');
+    const socialText = document.getElementById('socialText');
+
+    const totalCountEl = document.getElementById('totalCount');
+    const verifiedCountEl = document.getElementById('verifiedCount');
+    const topHazardEl = document.getElementById('topHazard');
+    const posCountEl = document.getElementById('posCount');
+    const neuCountEl = document.getElementById('neuCount');
+    const negCountEl = document.getElementById('negCount');
+
+    const recentReportsEl = document.getElementById('recentReports');
+    const socialListEl = document.getElementById('socialList');
+
+    const filterType = document.getElementById('filterType');
+    const filterQuery = document.getElementById('filterQuery');
+    const filterFrom = document.getElementById('filterFrom');
+    const filterTo = document.getElementById('filterTo');
+
+    // ---------- Helpers ----------
+    function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+    function nowISO() { return new Date().toISOString(); }
+
+    // For demo convert image file to data URL
+    function fileToDataURL(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = e => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // ---------- Map init ----------
+    function initMap() {
+      map = L.map('map').setView([20.0, 74.0], 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 18,
+        attribution: '© OpenStreetMap contributors'
+      }).addTo(map);
+
+      markerLayer = L.layerGroup().addTo(map);
+      hotspotLayer = L.layerGroup().addTo(map);
+
+      renderMap();
+    }
+
+    function clearMapLayers() {
+      markerLayer.clearLayers();
+      hotspotLayer.clearLayers();
+    }
+
+    function generateHotspots(items) {
+      const clusters = {};
+      for (const r of items) {
+        if (!r.lat || !r.lng) continue;
+        // coarsen to 0.1 degree grid for quick hotspots
+        const key = r.lat.toFixed(1) + '|' + r.lng.toFixed(1);
+        if (!clusters[key]) clusters[key] = { lat: Number(r.lat.toFixed(1)), lng: Number(r.lng.toFixed(1)), count: 0 };
+        clusters[key].count += 1;
+      }
+      return Object.values(clusters).map(c => ({ ...c, label: 'Hotspot' }));
+    }
+
+    function renderMap() {
+      clearMapLayers();
+      const filtered = applyFiltersTo(reports.concat([]));
+      for (const r of filtered) {
+        if (!r.lat || !r.lng) continue;
+        const m = L.marker([r.lat, r.lng]).addTo(markerLayer);
+        const popupHtml = `
+          <div style="max-width:240px">
+            <div style="font-weight:600">${r.type || r.source}</div>
+            <div style="font-size:12px;color:#666">${new Date(r.createdAt).toLocaleString()}</div>
+            <div style="margin-top:6px">${(r.text||'').replace(/</g,'&lt;')}</div>
+            ${r.media ? '<div style="margin-top:6px"><img src="'+r.media+'" style="max-width:100%;border-radius:6px" /></div>' : ''}
+            <div style="margin-top:6px;font-size:12px;color:#777">Tags: ${(r.hazardTags||[]).join(', ') || '—'}</div>
+            <div style="margin-top:6px;font-size:12px;color:#777">Sentiment: ${r.sentiment}</div>
+            ${r.verified ? '<div style="margin-top:6px;color:green;font-weight:600">Verified</div>' : ''}
+            ${roleSelect.value === 'official' && !r.verified ? '<div style="margin-top:6px"><button id="verify-'+r.id+'" class="verify-btn" data-id="'+r.id+'">Verify</button></div>' : ''}
+          </div>
+        `;
+        m.bindPopup(popupHtml);
+      }
+
+      // hotspots
+      const hotspots = generateHotspots(reports);
+      for (const h of hotspots) {
+        const radius = Math.min(50000, Math.max(8000, h.count * 3000)); // meters
+        L.circle([h.lat, h.lng], { radius, color: '#ff4d4f', fillOpacity: 0.15 }).addTo(hotspotLayer)
+          .bindTooltip(`${h.label} (${h.count})`);
+      }
+
+      // attach verify handlers for dynamically created verify buttons when popup opens
+      map.off('popupopen');
+      map.on('popupopen', function(e) {
+        const btn = document.querySelector('.verify-btn');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.id;
+            verifyReport(id);
+            map.closePopup();
+          });
+        }
+      });
+    }
+
+    // ---------- Filters ----------
+    function applyFiltersTo(list) {
+      const type = filterType.value;
+      const q = (filterQuery.value || '').toLowerCase();
+      const from = filterFrom.value ? new Date(filterFrom.value) : null;
+      const to = filterTo.value ? new Date(filterTo.value) : null;
+      return list.filter(r => {
+        if (type !== 'all' && r.type !== type && r.source !== type) return false;
+        if (q) {
+          const text = (r.text || '').toLowerCase();
+          if (!text.includes(q)) return false;
+        }
+        if (from && new Date(r.createdAt) < from) return false;
+        if (to && new Date(r.createdAt) > new Date(to.getTime() + 24*3600*1000 - 1)) return false; // include end day
+        return true;
+      });
+    }
+
+    // ---------- Render lists and stats ----------
+    function renderListsAndStats() {
+      // counts
+      totalCountEl.textContent = reports.length;
+      verifiedCountEl.textContent = reports.filter(r => r.verified).length;
+
+      const hazardCounts = {};
+      (reports).forEach(r => (r.hazardTags||[]).forEach(t => hazardCounts[t] = (hazardCounts[t]||0) + 1));
+      const top = Object.entries(hazardCounts).sort((a,b)=>b[1]-a[1])[0];
+      topHazardEl.textContent = top ? `${top[0]} (${top[1]})` : '—';
+
+      const sc = { positive:0, neutral:0, negative:0 };
+      reports.concat(social).forEach(x => sc[x.sentiment] = (sc[x.sentiment]||0) + 1);
+      posCountEl.textContent = sc.positive;
+      neuCountEl.textContent = sc.neutral;
+      negCountEl.textContent = sc.negative;
+
+      // recent reports
+      recentReportsEl.innerHTML = '';
+      const filteredReports = applyFiltersTo(reports).slice(0, 10);
+      for (const r of filteredReports) {
+        const li = document.createElement('li');
+        li.className = 'p-2 border rounded';
+        li.innerHTML = `
+          <div class="flex justify-between"><div class="font-semibold">${r.type}</div><div class="text-xs text-gray-500">${new Date(r.createdAt).toLocaleString()}</div></div>
+          <div class="text-sm">${(r.text||'').slice(0,80)}${(r.text||'').length>80 ? '...' : ''}</div>
+          <div class="text-xs text-gray-400">Tags: ${(r.hazardTags||[]).join(', ') || '—'}</div>
+          <div class="flex gap-2 mt-2">
+            <button class="text-sm px-2 py-1 border view-btn" data-id="${r.id}">View</button>
+            ${roleSelect.value === 'official' && !r.verified ? `<button class="text-sm px-2 py-1 bg-green-600 text-white verify-list-btn" data-id="${r.id}">Verify</button>` : ''}
+          </div>
+        `;
+        recentReportsEl.appendChild(li);
+      }
+
+      // social list
+      socialListEl.innerHTML = '';
+      social.slice(0,8).forEach(s => {
+        const li = document.createElement('li');
+        li.className = 'p-2 border rounded';
+        li.innerHTML = `
+          <div class="text-xs text-gray-500">${s.source} • ${new Date(s.createdAt).toLocaleString()}</div>
+          <div class="text-sm">${(s.text||'').slice(0,120)}${(s.text||'').length>120 ? '...' : ''}</div>
+          <div class="text-xs text-gray-400">Tags: ${(s.hazardTags||[]).join(', ') || '—'}</div>
+        `;
+        socialListEl.appendChild(li);
+      });
+
+      // attach view & verify handlers
+      [...document.querySelectorAll('.view-btn')].forEach(b => {
+        b.addEventListener('click', () => {
+          const id = b.dataset.id;
+          const r = reports.find(x=>x.id===id);
+          if (!r) return;
+          showReportModal(r);
+        });
+      });
+      [...document.querySelectorAll('.verify-list-btn')].forEach(b => {
+        b.addEventListener('click', () => {
+          verifyReport(b.dataset.id);
+        });
+      });
+
+      // re-render map markers & hotspots
+      renderMap();
+    }
+
+    // ---------- Report modal (simple) ----------
+    function showReportModal(r) {
+      const overlay = document.createElement('div');
+      overlay.className = 'fixed inset-0 bg-black/40 flex items-center justify-center p-4';
+      overlay.innerHTML = `
+        <div class="bg-white rounded p-4 w-full max-w-3xl max-h-[80vh] overflow-auto">
+          <div class="flex justify-between">
+            <div>
+              <div class="text-xl font-semibold">${r.type}</div>
+              <div class="text-xs text-gray-500">${new Date(r.createdAt).toLocaleString()}</div>
+            </div>
+            <div><button id="closeModal" class="text-sm p-1">Close</button></div>
+          </div>
+          <div class="mt-3">${(r.text||'').replace(/</g,'&lt;')}</div>
+          ${r.media ? '<div class="mt-3"><img src="'+r.media+'" class="max-h-96 rounded" /></div>' : ''}
+          <div class="mt-3 text-sm text-gray-500">Lat: ${r.lat}, Lng: ${r.lng}</div>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      overlay.querySelector('#closeModal').addEventListener('click', () => overlay.remove());
+    }
+
+    // ---------- Verify ----------
+    function verifyReport(id) {
+      reports = reports.map(r => r.id === id ? { ...r, verified: true } : r);
+      saveReports(reports);
+      renderListsAndStats();
+    }
+
+    // ---------- Handlers ----------
+    // role switch UI
+    roleSelect.addEventListener('change', () => {
+      roleLabel.textContent = roleSelect.value;
+      if (roleSelect.value === 'official') {
+        roleTools.innerHTML = '<button class="px-2 py-1 bg-[#20398a] text-white rounded" id="bulkVerifyBtn">Bulk verify demo</button>';
+        const btn = document.getElementById('bulkVerifyBtn');
+        btn?.addEventListener('click', () => alert('Bulk-verify demo pressed'));
+      } else if (roleSelect.value === 'analyst') {
+        roleTools.innerHTML = 'Analyst: export CSV / run server-side NLP';
+      } else {
+        roleTools.innerHTML = '';
+      }
+      renderListsAndStats();
+    });
+
+    // use current location
+    useLocationBtn.addEventListener('click', () => {
+      if (!navigator.geolocation) return alert('Geolocation not supported');
+      navigator.geolocation.getCurrentPosition(p => {
+        latInput.value = p.coords.latitude.toFixed(6);
+        lngInput.value = p.coords.longitude.toFixed(6);
+      }, err => alert('Failed to get location: ' + err.message));
+    });
+
+    // media preview
+    mediaInput.addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const data = await fileToDataURL(f);
+        mediaPreview.src = data;
+        mediaPreview.classList.remove('hidden');
+        mediaPreview.dataset.uri = data;
+      } catch (err) {
+        console.error(err);
+      }
+    });
+
+    // submit report
+    reportForm.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const text = reportText.value.trim();
+      const lat = parseFloat(latInput.value) || null;
+      const lng = parseFloat(lngInput.value) || null;
+      const type = reportType.value;
+      const fileData = mediaPreview.dataset.uri || null;
+
+      if (!text && !fileData) return alert('Please enter a description or attach a photo/video.');
+
+      const r = {
+        id: uid(),
+        text,
+        lat,
+        lng,
+        createdAt: nowISO(),
+        media: fileData,
+        type,
+        hazardTags: detectHazardFromText(text),
+        sentiment: simpleSentiment(text),
+        verified: false,
+        source: 'citizen'
+      };
+
+      // append and persist
+      reports.unshift(r);
+      saveReports(reports);
+
+      // reset form
+      reportText.value = '';
+      mediaInput.value = '';
+      mediaPreview.classList.add('hidden');
+      delete mediaPreview.dataset.uri;
+      latInput.value = '';
+      lngInput.value = '';
+
+      // enqueue for backend sync TODO
+      // enqueueForSync(r);
+
+      renderListsAndStats();
+    });
+
+    // ingest social post
+    addSocialBtn.addEventListener('click', () => {
+      const text = socialText.value.trim();
+      if (!text) return;
+      const p = {
+        id: uid(),
+        text,
+        source: 'twitter',
+        createdAt: nowISO(),
+        hazardTags: detectHazardFromText(text),
+        sentiment: simpleSentiment(text)
+      };
+      social.unshift(p);
+      saveSocial(social);
+
+      // optionally create pseudo-report from social if hazard tag detected
+      if ((p.hazardTags || []).length) {
+        const fake = {
+          id: uid(),
+          text: '[social] ' + p.text,
+          lat: 16 + Math.random()*10,
+          lng: 72 + Math.random()*6,
+          createdAt: p.createdAt,
+          media: null,
+          type: 'social',
+          hazardTags: p.hazardTags,
+          sentiment: p.sentiment,
+          verified: false,
+          source: p.source
+        };
+        reports.unshift(fake);
+        saveReports(reports);
+      }
+      socialText.value = '';
+      renderListsAndStats();
+    });
+
+    // filters update
+    [filterType, filterQuery, filterFrom, filterTo].forEach(el => el.addEventListener('input', renderListsAndStats));
+
+    // basic connect button
+    document.getElementById('connectBtn').addEventListener('click', () => alert('Demo connect to INCOIS pressed — implement server integration in production.'));
+
+    // ---------- Init ----------
+    (function bootstrap() {
+      initMap();
+      renderListsAndStats();
+    })();
+
+    // Optional: expose for debugging
+    window.__coastalwatch = { reports, social };
+  </script>
+</body>
+</html>
+

@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRALAY - Coastal Hazard Response Platform</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #f9fafb;
+    }
+    /* Ocean wave animation for hero section */
+    .wave {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      height: 150px;
+      background: url('images/wave.svg') repeat-x;
+      background-size: contain;
+      animation: waveAnimation 8s linear infinite;
+      opacity: 0.8;
+    }
+    @keyframes waveAnimation {
+      from { background-position-x: 0; }
+      to { background-position-x: 1000px; }
+    }
+    /* Smooth fade-in */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 1s ease, transform 1s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- Header -->
+  <header class="bg-blue-900 text-white fixed w-full top-0 shadow-lg z-50">
+    <div class="max-w-7xl mx-auto px-6 py-4 flex justify-between items-center">
+      <h1 class="text-2xl font-bold tracking-wide">PRALAY</h1>
+      <nav class="space-x-6">
+        <a href="#home" class="hover:text-blue-300">Home</a>
+        <a href="#about" class="hover:text-blue-300">About</a>
+        <a href="#stats" class="hover:text-blue-300">Statistics</a>
+        <a href="account.html" class="hover:text-blue-300">Account</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section id="home" class="relative h-screen flex items-center justify-center text-center text-white bg-cover bg-center" style="background-image: url('images/ocean-bg.jpg');">
+    <div class="absolute inset-0 bg-blue-900 bg-opacity-70"></div>
+    <div class="relative z-10 max-w-2xl px-4 fade-in">
+      <h1 class="text-4xl md:text-5xl font-bold mb-4">From Ocean Alerts to <span class="text-blue-300">Community Safety</span></h1>
+      <p class="text-lg mb-6">PRALAY connects citizens, authorities, and technology to respond to ocean hazards in real-time.</p>
+      <a href="#about" class="bg-blue-500 px-6 py-3 rounded-full text-lg font-semibold hover:bg-blue-400 transition">Learn More</a>
+    </div>
+    <div class="wave"></div>
+  </section>
+
+  <!-- Live Statistics -->
+  <section id="stats" class="bg-gray-50 py-20">
+    <div class="max-w-6xl mx-auto text-center">
+      <h2 class="text-3xl font-bold text-gray-800 mb-12">Real-Time Impact</h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div class="bg-white shadow-lg p-8 rounded-xl fade-in">
+          <h3 class="text-5xl font-bold text-blue-600" id="userCount">0</h3>
+          <p class="mt-2 text-gray-600">Users Connected</p>
+        </div>
+        <div class="bg-white shadow-lg p-8 rounded-xl fade-in">
+          <h3 class="text-5xl font-bold text-blue-600" id="responseSpeed">0s</h3>
+          <p class="mt-2 text-gray-600">Average Response Speed</p>
+        </div>
+        <div class="bg-white shadow-lg p-8 rounded-xl fade-in">
+          <h3 class="text-5xl font-bold text-blue-600" id="reportsCount">0</h3>
+          <p class="mt-2 text-gray-600">Hazard Reports Submitted</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- About Section -->
+  <section id="about" class="py-20 bg-white">
+    <div class="max-w-6xl mx-auto px-4">
+      <h2 class="text-3xl font-bold text-center text-gray-800 mb-10">About PRALAY</h2>
+
+      <!-- Problem Statement -->
+      <div class="mb-16 fade-in">
+        <h3 class="text-2xl font-semibold text-blue-800 mb-4">The Challenge</h3>
+        <p class="text-gray-700 leading-relaxed">
+          India’s coastline is highly vulnerable to natural ocean hazards like tsunamis, storm surges, high waves, and abnormal sea behavior.
+          Agencies like INCOIS provide early warnings using satellite data and sensors, but **real-time field data from citizens is often delayed or unavailable**.
+          Social media discussions during disaster events also remain untapped, though they contain valuable real-time information about ongoing events.
+        </p>
+      </div>
+
+      <!-- Our Solution -->
+      <div class="grid md:grid-cols-2 gap-12 items-center">
+        <div class="fade-in">
+          <img src="images/dashboard-preview.png" alt="Dashboard Preview" class="rounded-lg shadow-lg">
+        </div>
+        <div class="fade-in">
+          <h3 class="text-2xl font-semibold text-blue-800 mb-4">Our Solution</h3>
+          <p class="text-gray-700 mb-4">
+            PRALAY is a unified platform connecting **citizens, disaster managers, and AI systems**. It allows:
+          </p>
+          <ul class="space-y-3 list-disc list-inside text-gray-700">
+            <li>Geo-tagged citizen reports with images and videos.</li>
+            <li>AI-driven social media monitoring for early warning signals.</li>
+            <li>Interactive map with hotspots of reported hazards.</li>
+            <li>Role-based access for citizens, officials, and analysts.</li>
+            <li>Offline reporting for remote coastal communities.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Call To Action -->
+  <section class="bg-blue-900 py-16 text-center text-white">
+    <h2 class="text-3xl font-bold mb-4">Join PRALAY Today</h2>
+    <p class="text-lg mb-6">Be part of the movement to protect lives and livelihoods from ocean disasters.</p>
+    <a href="signup.html" class="bg-blue-500 px-6 py-3 rounded-full text-lg font-semibold hover:bg-blue-400 transition">Sign Up</a>
+  </section>
+
+  <!-- Footer -->
+  <footer class="bg-gray-900 text-gray-300 text-center py-6">
+    <p>&copy; 2025 PRALAY. Built to empower safer shores.</p>
+  </footer>
+
+  <!-- Script for Animations and Counters -->
+  <script>
+    // Scroll fade-in
+    document.addEventListener("scroll", () => {
+      document.querySelectorAll('.fade-in').forEach(el => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top < window.innerHeight - 100) {
+          el.classList.add('visible');
+        }
+      });
+    });
+
+    // Animated Counter
+    function animateValue(id, start, end, duration, suffix = "") {
+      const obj = document.getElementById(id);
+      let startTimestamp = null;
+      const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        obj.textContent = Math.floor(progress * (end - start) + start) + suffix;
+        if (progress < 1) {
+          window.requestAnimationFrame(step);
+        }
+      };
+      window.requestAnimationFrame(step);
+    }
+
+    // Demo values - Replace with backend API
+    window.onload = () => {
+      animateValue("userCount", 0, 2456, 2000, "");
+      animateValue("responseSpeed", 0, 15, 2000, "s");
+      animateValue("reportsCount", 0, 378, 2000, "");
+    };
+  </script>
+</body>
+</html>
