@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PRALAY | Social Media Command Center</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+  body { font-family: 'Poppins', sans-serif; background: #f0f9ff; }
+  .social-card { transition: transform 0.3s ease, box-shadow 0.3s ease; border-radius: 0.75rem; }
+  .social-card:hover { transform: translateY(-5px); box-shadow: 0 12px 30px rgba(0,0,0,0.15); }
+  .twitter { border-left:4px solid #1DA1F2; background:#E8F5FE; }
+  .facebook { border-left:4px solid #1877F2; background:#E3F0FF; }
+  .youtube { border-left:4px solid #FF0000; background:#FFEDEE; }
+  .official { border-left:4px solid #0ea5e9; background:#E0F2FE; }
+  .urgent { border: 2px solid #ef4444 !important; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 5px #ef4444} 50%{box-shadow:0 0 15px #ef4444} 100%{box-shadow:0 0 5px #ef4444} }
+  #searchInput, #platformFilter, #hazardFilter, #timeFilter { max-width: 300px; }
+  #hashtags span { cursor: pointer; }
+</style>
+</head>
+<body class="overflow-x-hidden">
+
+<header class="bg-blue-900 text-white py-4 fixed w-full top-0 shadow-lg z-40">
+  <div class="max-w-7xl mx-auto flex justify-between items-center px-6">
+    <h1 class="text-2xl font-bold">📡 PRALAY | Social Media Command Center</h1>
+    <nav class="space-x-6 text-sm">
+      <a href="../index.html" class="hover:text-blue-300">Home</a>
+      <a href="./official.html" class="hover:text-blue-300">Official Dashboard</a>
+      <a href="./analyst.html" class="hover:text-blue-300">Analyst Dashboard</a>
+    </nav>
+  </div>
+</header>
+
+<main class="pt-28 px-6 max-w-7xl mx-auto">
+
+  <!-- Search and Filters -->
+  <section class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 flex-wrap">
+    <input type="text" id="searchInput" placeholder="Search by user, message, or platform..." 
+      class="border p-2 rounded w-full sm:w-auto">
+    <select id="platformFilter" class="border p-2 rounded">
+      <option value="all">All Platforms</option>
+      <option value="Twitter">Twitter</option>
+      <option value="Facebook">Facebook</option>
+      <option value="YouTube">YouTube</option>
+      <option value="Official">Official Updates</option>
+    </select>
+    <select id="hazardFilter" class="border p-2 rounded">
+      <option value="all">All Hazards</option>
+      <option value="Flood">Flood</option>
+      <option value="Tsunami">Tsunami</option>
+      <option value="High Waves">High Waves</option>
+      <option value="Storm Surge">Storm Surge</option>
+    </select>
+    <select id="timeFilter" class="border p-2 rounded">
+      <option value="all">All Time</option>
+      <option value="5">Last 5 mins</option>
+      <option value="30">Last 30 mins</option>
+      <option value="60">Last 1 hour</option>
+      <option value="1440">Last 24 hours</option>
+    </select>
+  </section>
+
+  <!-- Trending Hashtags -->
+  <section class="mb-6">
+    <h2 class="text-lg font-semibold text-blue-800 mb-2">🔥 Trending Hashtags</h2>
+    <div id="hashtags" class="flex flex-wrap gap-2"></div>
+  </section>
+
+  <!-- Social Feed Cards -->
+  <section id="socialFeed" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-12">
+    <!-- Cards injected dynamically -->
+  </section>
+
+  <!-- Sentiment Pie Chart -->
+  <section class="mb-12 bg-white p-5 rounded shadow-lg">
+  <h2 class="text-lg font-semibold text-blue-800 mb-2">Sentiment Analysis</h2>
+  <div class="max-w-xs mx-auto"> <!-- Add this wrapper -->
+    <canvas id="sentimentChart"></canvas>
+  </div>
+</section>
+
+
+  <!-- Top Users -->
+  <section class="mb-12 bg-white p-5 rounded shadow-lg">
+    <h2 class="text-lg font-semibold text-blue-800 mb-2">Top Reporters / Influencers</h2>
+    <div id="topUsers" class="flex flex-wrap gap-3"></div>
+  </section>
+
+</main>
+
+<footer class="bg-blue-900 text-gray-200 text-center py-6">
+  <p>© 2025 PRALAY | Social Media Insights</p>
+</footer>
+
+<script>
+const STORAGE_KEYS = { SOCIAL: "PRALAY_SOCIAL" };
+
+// Initialize if empty
+if(!localStorage.getItem(STORAGE_KEYS.SOCIAL)) localStorage.setItem(STORAGE_KEYS.SOCIAL, JSON.stringify([]));
+
+function getSentiment(message){
+  message = message.toLowerCase();
+  if(message.includes("safe") || message.includes("clear")) return "Safe";
+  if(message.includes("alert") || message.includes("warning") || message.includes("caution")) return "Alert";
+  return "Neutral";
+}
+
+function extractHashtags() {
+  const social = JSON.parse(localStorage.getItem(STORAGE_KEYS.SOCIAL) || "[]");
+  let tags = [];
+  social.forEach(s => {
+    const match = s.message.match(/#\w+/g);
+    if(match) tags.push(...match);
+  });
+  const topTags = [...new Set(tags)].slice(0,10);
+  const container = document.getElementById("hashtags");
+  container.innerHTML = "";
+  topTags.forEach(tag => {
+    const span = document.createElement("span");
+    span.className = "bg-yellow-200 text-yellow-800 px-3 py-1 rounded-full text-sm shadow-sm hover:bg-yellow-300";
+    span.innerText = tag;
+    span.addEventListener("click", ()=>{ renderFeed("all","",tag); });
+    container.appendChild(span);
+  });
+}
+
+function renderFeed(platform="all", searchTerm="", hazardKeyword="all", timeLimit="all") {
+  const feedContainer = document.getElementById("socialFeed");
+  feedContainer.innerHTML = "";
+  const social = JSON.parse(localStorage.getItem(STORAGE_KEYS.SOCIAL) || "[]");
+
+  const now = new Date();
+  const filtered = social.filter(s=>{
+    const matchesPlatform = platform==="all" || s.platform===platform;
+    const matchesSearch = searchTerm==="" || s.user.toLowerCase().includes(searchTerm.toLowerCase()) || s.message.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesHazard = hazardKeyword==="all" || s.message.toLowerCase().includes(hazardKeyword.toLowerCase());
+    const matchesTime = timeLimit==="all" || ((now - new Date(s.timestamp||now)) /60000) <= parseInt(timeLimit);
+    return matchesPlatform && matchesSearch && matchesHazard && matchesTime;
+  });
+
+  filtered.forEach(s=>{
+    const urgent = /(alert|warning|emergency)/i.test(s.message) ? "urgent" : "";
+    const div = document.createElement("div");
+    div.className = `social-card p-4 shadow-sm ${s.platform==="Twitter"?"twitter":s.platform==="Facebook"?"facebook":s.platform==="YouTube"?"youtube":"official"} ${urgent}`;
+    div.innerHTML = `
+      <div class="flex items-center mb-2">
+        <i class="fab ${s.platform==="Twitter"?"fa-twitter":s.platform==="Facebook"?"fa-facebook-f":"fa-youtube"} mr-2 text-xl"></i>
+        <h3 class="font-semibold">${s.user} ${getSentiment(s.message)==="Safe"?"😊":getSentiment(s.message)==="Alert"?"😡":"😐"}</h3>
+        <span class="ml-auto text-xs text-gray-500">${s.time}</span>
+      </div>
+      <p class="text-gray-800">${s.message}</p>
+    `;
+    feedContainer.appendChild(div);
+  });
+
+  extractHashtags();
+  updateSentimentChart(filtered);
+  updateTopUsers(filtered);
+}
+
+// Sentiment Chart
+let sentimentChart;
+function updateSentimentChart(data){
+  const ctx = document.getElementById("sentimentChart").getContext("2d");
+  const counts = { Safe:0, Neutral:0, Alert:0 };
+  data.forEach(d=>counts[getSentiment(d.message)]++);
+  if(sentimentChart) sentimentChart.destroy();
+  sentimentChart = new Chart(ctx, {
+    type:'pie',
+    data:{
+      labels:["Safe","Neutral","Alert"],
+      datasets:[{ data:[counts.Safe, counts.Neutral, counts.Alert], backgroundColor:["#10b981","#facc15","#ef4444"] }]
+    },
+    options:{responsive:true, plugins:{legend:{position:"bottom"}}}
+  });
+}
+
+// Top Users
+function updateTopUsers(data){
+  const container = document.getElementById("topUsers");
+  const userCounts = {};
+  data.forEach(d=>userCounts[d.user]= (userCounts[d.user]||0)+1);
+  const top5 = Object.entries(userCounts).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  container.innerHTML = "";
+  top5.forEach(u=>{
+    const div = document.createElement("div");
+    div.className = "bg-blue-100 text-blue-800 px-3 py-1 rounded shadow-sm";
+    div.innerText = `${u[0]} (${u[1]})`;
+    container.appendChild(div);
+  });
+}
+
+// Search & Filter events
+document.getElementById("searchInput").addEventListener("input", e=>{
+  renderFeed(document.getElementById("platformFilter").value, e.target.value, document.getElementById("hazardFilter").value, document.getElementById("timeFilter").value);
+});
+document.getElementById("platformFilter").addEventListener("change", e=>{
+  renderFeed(e.target.value, document.getElementById("searchInput").value, document.getElementById("hazardFilter").value, document.getElementById("timeFilter").value);
+});
+document.getElementById("hazardFilter").addEventListener("change", e=>{
+  renderFeed(document.getElementById("platformFilter").value, document.getElementById("searchInput").value, e.target.value, document.getElementById("timeFilter").value);
+});
+document.getElementById("timeFilter").addEventListener("change", e=>{
+  renderFeed(document.getElementById("platformFilter").value, document.getElementById("searchInput").value, document.getElementById("hazardFilter").value, e.target.value);
+});
+
+// Real-time updates simulation
+window.addEventListener("storage", ()=>{ renderFeed(document.getElementById("platformFilter").value, document.getElementById("searchInput").value, document.getElementById("hazardFilter").value, document.getElementById("timeFilter").value); });
+
+setInterval(()=>{
+  const platforms = ["Twitter","Facebook","YouTube","Official"];
+  const messages = [
+    "High tide alert in Chennai #CoastWatch",
+    "Tsunami warning cleared #Safe",
+    "Floods reported in Kerala #Monsoon2025",
+    "Coastal cleanup drive ongoing in Goa #Volunteer",
+    "Storm surge alert #Emergency"
+  ];
+  const randomMsg = messages[Math.floor(Math.random()*messages.length)];
+  const randomPlat = platforms[Math.floor(Math.random()*platforms.length)];
+  const newPost = { user:"@LiveBot", platform:randomPlat, message:randomMsg, time:"Just now", timestamp:new Date() };
+  const social = JSON.parse(localStorage.getItem(STORAGE_KEYS.SOCIAL) || "[]");
+  social.unshift(newPost);
+  localStorage.setItem(STORAGE_KEYS.SOCIAL, JSON.stringify(social));
+  window.dispatchEvent(new Event('storage'));
+}, 10000);
+
+// Initial render
+renderFeed();
+</script>
+</body>
+</html>

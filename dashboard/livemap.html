@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRALAY | Live Map & Dashboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tailwind Configuration for Custom Colors/Font -->
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            // Using system font stack but prioritizing 'Inter'
+            sans: ['Inter', 'Poppins', 'sans-serif'], 
+          },
+          colors: {
+            'disaster-primary': '#1e3a8a', // Darker Blue
+            'disaster-secondary': '#3b82f6', // Bright Blue
+            'disaster-accent': '#f59e0b', // Amber/Orange
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Leaflet Map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <!-- FontAwesome (v6) -->
+  <!-- Note: Updated to a common V6 source for modern icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" xintegrity="sha512-Fo3rlrZj/k7ujTnHg4Cgr2D7kSs0x4+eW2gjrFk9rG8+lK1Ld9V/Fw1P/S9VzT+R5Hl0XFhC3E+2x/X3P3b/Q==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+  <style>
+    /* Custom styles for aesthetic polish and specific layout needs */
+    body { font-family: 'Inter', 'Poppins', sans-serif; background: #f1f5f9; /* Lighter slate background */ }
+    #map { 
+      height: 70vh; 
+      width: 100%; 
+      border-radius: 1rem; /* 16px border radius */
+      box-shadow: 0 10px 30px rgba(0,0,0,0.15); /* Deeper shadow for the map */
+    }
+    .dashboard-card { 
+      transition: all 0.3s ease; 
+      border: 1px solid #e2e8f0; /* Subtle border for definition */
+    }
+    .dashboard-card:hover { 
+      transform: translateY(-8px) scale(1.02); 
+      box-shadow: 0 15px 40px rgba(0,0,0,0.15); 
+      border-color: #3b82f6;
+    }
+
+    /* Style for the real-time feeds scrollbar (optional aesthetic touch) */
+    .custom-scrollbar::-webkit-scrollbar {
+        width: 8px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+        background: #94a3b8;
+        border-radius: 10px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #e2e8f0;
+    }
+  </style>
+</head>
+<body class="overflow-x-hidden">
+
+  <!-- HEADER -->
+  <header class="bg-disaster-primary text-white py-4 shadow-2xl fixed w-full z-30 top-0">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+      <h1 class="text-2xl font-extrabold tracking-tight">
+        <i class="fas fa-water text-blue-300 mr-2"></i> PRALAY Dashboard
+      </h1>
+      <nav class="hidden md:flex space-x-8 text-base font-medium">
+        <a href="#" class="relative hover:text-disaster-accent transition duration-200 after:absolute after:bottom-[-4px] after:left-0 after:w-full after:h-0.5 after:bg-disaster-accent after:scale-x-0 after:hover:scale-x-100 after:transition-transform">Home</a>
+        <a href="#" class="hover:text-disaster-accent transition duration-200">Citizen View</a>
+        <a href="#" class="hover:text-disaster-accent transition duration-200">Official Control</a>
+        <a href="#" class="hover:text-disaster-accent transition duration-200">Analyst Report</a>
+        <a href="#" class="hover:text-disaster-accent transition duration-200">Social Feed</a>
+      </nav>
+      <!-- Mobile Menu Toggle (Placeholder) -->
+      <button class="md:hidden text-white text-xl">
+        <i class="fas fa-bars"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN SECTION -->
+  <main class="pt-28 px-4 sm:px-6 lg:px-8 pb-16 max-w-7xl mx-auto">
+
+    <!-- MAP SECTION -->
+    <section id="map-section" class="mb-12">
+      <h2 class="text-4xl font-extrabold text-disaster-primary mb-6 border-b-4 border-disaster-accent pb-2">
+        <i class="fas fa-map-marked-alt mr-2 text-disaster-secondary"></i> Live Hazard Map
+      </h2>
+      <div id="map" class="rounded-xl"></div>
+    </section>
+
+    <!-- DASHBOARD STATS -->
+    <section class="grid md:grid-cols-3 gap-8 mb-16">
+      <!-- Active Citizen Reports -->
+      <div class="bg-white dashboard-card p-8 rounded-2xl shadow-xl flex items-center">
+        <div class="p-4 bg-disaster-secondary/10 text-disaster-secondary rounded-full mr-5">
+            <i class="fas fa-users text-2xl"></i>
+        </div>
+        <div>
+            <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Active Citizen Reports</h3>
+            <p class="text-5xl font-extrabold text-disaster-secondary mt-1" id="citizenReports">245</p>
+        </div>
+      </div>
+      
+      <!-- Verified Incidents -->
+      <div class="bg-white dashboard-card p-8 rounded-2xl shadow-xl flex items-center">
+        <div class="p-4 bg-green-500/10 text-green-600 rounded-full mr-5">
+            <i class="fas fa-check-circle text-2xl"></i>
+        </div>
+        <div>
+            <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Verified Incidents</h3>
+            <p class="text-5xl font-extrabold text-green-600 mt-1" id="verifiedIncidents">38</p>
+        </div>
+      </div>
+
+      <!-- Average Response Time -->
+      <div class="bg-white dashboard-card p-8 rounded-2xl shadow-xl flex items-center">
+        <div class="p-4 bg-disaster-accent/10 text-disaster-accent rounded-full mr-5">
+            <i class="fas fa-clock text-2xl"></i>
+        </div>
+        <div>
+            <h3 class="text-gray-500 text-sm font-semibold uppercase tracking-wider">Avg. Response Time</h3>
+            <p class="text-5xl font-extrabold text-disaster-accent mt-1" id="responseTime">12m</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE REPORTS & SOCIAL MEDIA -->
+    <section class="grid lg:grid-cols-2 gap-8">
+      <!-- Left: Live Reports -->
+      <div class="bg-white rounded-2xl p-8 shadow-xl border border-gray-100">
+        <h3 class="text-2xl font-bold text-disaster-primary mb-6">
+          <i class="fas fa-broadcast-tower text-red-500 mr-2"></i> Live Citizen Reports
+        </h3>
+        <div id="reportList" class="space-y-5 max-h-[400px] overflow-y-auto custom-scrollbar pr-3">
+          
+          <div class="border-l-4 border-red-500 pl-4 py-1 bg-red-50/50 hover:bg-red-100 transition duration-150 rounded-md">
+            <p class="text-gray-900 font-medium"><strong>Mumbai:</strong> Coastal flooding reported in Worli area.</p>
+            <span class="text-xs text-gray-500 flex justify-between items-center mt-1">
+                <span><i class="fas fa-hourglass-start mr-1"></i> 5 min ago</span>
+                <span class="text-red-600 font-semibold">URGENT</span>
+            </span>
+          </div>
+
+          <div class="border-l-4 border-green-500 pl-4 py-1 bg-green-50/50 hover:bg-green-100 transition duration-150 rounded-md">
+            <p class="text-gray-900 font-medium"><strong>Chennai:</strong> High tides near Marina Beach, evacuation in progress.</p>
+            <span class="text-xs text-gray-500 mt-1"><i class="fas fa-check-double mr-1"></i> 10 min ago (Verified)</span>
+          </div>
+
+          <div class="border-l-4 border-orange-500 pl-4 py-1 bg-orange-50/50 hover:bg-orange-100 transition duration-150 rounded-md">
+            <p class="text-gray-900 font-medium"><strong>Vizag:</strong> Strong winds and light structural damage reported.</p>
+            <span class="text-xs text-gray-500 mt-1"><i class="fas fa-hourglass-start mr-1"></i> 15 min ago</span>
+          </div>
+          
+        </div>
+      </div>
+
+      <!-- Right: Social Media Feed -->
+      <div class="bg-white rounded-2xl p-8 shadow-xl border border-gray-100">
+        <h3 class="text-2xl font-bold text-disaster-primary mb-6">
+          <i class="fab fa-twitter-square text-sky-500 mr-2"></i> Social Media Insights
+        </h3>
+        <div id="socialFeed" class="space-y-5 max-h-[400px] overflow-y-auto custom-scrollbar pr-3">
+
+          <div class="border-l-4 border-sky-400 pl-4 py-2 bg-sky-50/50 hover:bg-sky-100 transition duration-150 rounded-md">
+            <p class="text-gray-800 italic">"Reports confirm #CyclonePralay making landfall near Andhra Coast. All personnel on standby."</p>
+            <span class="text-xs text-gray-500 flex justify-between items-center mt-1">
+                <span><i class="fas fa-hashtag mr-1"></i> Trending on Twitter</span>
+                <span class="text-sky-600 font-semibold">#PralayAlert</span>
+            </span>
+          </div>
+
+          <div class="border-l-4 border-red-400 pl-4 py-2 bg-red-50/50 hover:bg-red-100 transition duration-150 rounded-md">
+            <p class="text-gray-800 italic">"YouTube live from Vizag showing strong coastal winds 🌊. Footage seems credible."</p>
+            <span class="text-xs text-gray-500 mt-1"><i class="fab fa-youtube mr-1"></i> From YouTube Live</span>
+          </div>
+
+          <div class="border-l-4 border-gray-400 pl-4 py-2 bg-gray-50/50 hover:bg-gray-100 transition duration-150 rounded-md">
+            <p class="text-gray-800 italic">"Local fisherman advising caution, water levels unusually high in morning."</p>
+            <span class="text-xs text-gray-500 mt-1"><i class="fas fa-location-arrow mr-1"></i> Local Source Report</span>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-disaster-primary text-gray-300 text-center py-6 mt-12 shadow-inner">
+    <p class="text-sm font-light">© 2025 PRALAY | Indian National Centre for Ocean Information Services (INCOIS)</p>
+  </footer>
+
+  <!-- SCRIPT -->
+  <script>
+    // Initialize Map
+    const map = L.map('map').setView([15.5, 80], 5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Hazard data updated to reflect Red (High), Orange (Medium), Yellow (Low) severity.
+    const HAZARD_COLORS = {
+      HIGH: { hex: "#ef4444", severity: "Extreme Danger (Red)" }, // Red-500
+      MEDIUM: { hex: "#f97316", severity: "Warning (Orange)" }, // Orange-600
+      LOW: { hex: "#facc15", severity: "Caution (Yellow)" } // Yellow-400
+    };
+
+    const hazards = [
+      // Mumbai: High Waves - Set to LOW/Yellow (Caution)
+      { lat: 19.076, lng: 72.8777, title: "High Waves - Mumbai", ...HAZARD_COLORS.LOW },
+      // Chennai: Storm Surge - Set to HIGH/Red (Extreme Danger)
+      { lat: 13.0827, lng: 80.2707, title: "Storm Surge - Chennai", ...HAZARD_COLORS.HIGH }, 
+      // Vizag: Cyclone Alert - Set to MEDIUM/Orange (Warning)
+      { lat: 17.6868, lng: 83.2185, title: "Cyclone Alert - Vizag", ...HAZARD_COLORS.MEDIUM }
+    ];
+
+    hazards.forEach(h => {
+      const marker = L.circleMarker([h.lat, h.lng], {
+        radius: 12, // Slightly larger
+        color: h.hex, 
+        weight: 2, // Border thickness
+        fillColor: h.hex, 
+        fillOpacity: 0.8 // Higher opacity
+      }).addTo(map);
+      
+      // Update the popup title to include the severity
+      marker.bindPopup(`<b>${h.title}</b><br><span style="color:${h.hex};">${h.severity}</span>`).openPopup();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PRALAY | Live Alerts Dashboard</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Font Awesome Icons -->
+<script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+
+<!-- Leaflet CSS & JS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<style>
+  body { font-family: 'Poppins', sans-serif; background: #f0f9ff; }
+  .severity-high { background-color: #ef4444; color: white; }
+  .severity-medium { background-color: #facc15; color: white; }
+  .severity-low { background-color: #22c55e; color: white; }
+  .card { transition: transform 0.3s, box-shadow 0.3s; cursor: pointer; }
+  .card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
+  .pulse { animation: pulse 1.5s infinite; }
+  .notify { animation: bounce 0.6s; }
+  @keyframes pulse { 0%,100%{ transform: scale(1);}50%{transform: scale(1.2);} }
+  @keyframes bounce { 0%,100%{ transform: translateY(0);}50%{ transform: translateY(-10px);} }
+</style>
+</head>
+<body class="overflow-x-hidden">
+
+<!-- HEADER -->
+<header class="bg-blue-900 text-white py-6 shadow-lg fixed w-full top-0 z-30">
+  <div class="max-w-7xl mx-auto px-6 flex justify-between items-center">
+    <h1 class="text-3xl font-bold">🌊 PRALAY | Live Alerts Dashboard</h1>
+    <nav class="space-x-6 text-sm">
+      <a href="#" class="hover:text-blue-300">Home</a>
+      <a href="#" class="hover:text-blue-300">Dashboards</a>
+      <a href="#" class="hover:text-blue-300">About</a>
+    </nav>
+  </div>
+</header>
+
+<main class="pt-28 max-w-7xl mx-auto px-6">
+
+  <!-- SUMMARY CARDS -->
+  <section class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
+    <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+      <i class="fas fa-broadcast-tower text-blue-700 text-3xl mb-2"></i>
+      <h3 class="font-semibold text-lg">Active Alerts</h3>
+      <p id="activeAlerts" class="text-3xl font-bold text-blue-800 mt-2">0</p>
+    </div>
+    <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+      <i class="fas fa-spinner text-yellow-600 text-3xl mb-2 animate-spin"></i>
+      <h3 class="font-semibold text-lg">Under Review</h3>
+      <p id="underReview" class="text-3xl font-bold text-yellow-700 mt-2">0</p>
+    </div>
+    <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+      <i class="fas fa-check-circle text-green-600 text-3xl mb-2"></i>
+      <h3 class="font-semibold text-lg">Resolved</h3>
+      <p id="resolvedAlerts" class="text-3xl font-bold text-green-700 mt-2">0</p>
+    </div>
+  </section>
+
+  <!-- FILTER + SEARCH -->
+  <div class="flex flex-wrap gap-3 mb-6">
+    <button class="filter-btn px-4 py-2 bg-blue-600 text-white rounded-lg" onclick="filterAlerts('all')">All</button>
+    <button class="filter-btn px-4 py-2 bg-red-600 text-white rounded-lg" onclick="filterAlerts('high')">High</button>
+    <button class="filter-btn px-4 py-2 bg-yellow-500 text-white rounded-lg" onclick="filterAlerts('medium')">Medium</button>
+    <button class="filter-btn px-4 py-2 bg-green-600 text-white rounded-lg" onclick="filterAlerts('low')">Low</button>
+    <input id="searchInput" type="text" placeholder="Search hazard/reporter" 
+           class="ml-auto px-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-400"/>
+    <button onclick="exportCSV()" class="ml-2 px-4 py-2 bg-blue-700 text-white rounded-lg">Export CSV</button>
+  </div>
+
+  <!-- ALERT TABLE -->
+<div class="bg-white rounded-2xl shadow-lg p-5 overflow-x-auto mb-8">
+  <table class="w-full text-left border-collapse text-sm">
+    <thead class="bg-blue-100 text-blue-900">
+      <tr>
+        <th class="p-2 cursor-pointer" onclick="sortTable('id')">#</th>
+        <th class="p-2 cursor-pointer" onclick="sortTable('hazard')">Hazard</th>
+        <th class="p-2 cursor-pointer" onclick="sortTable('reporter')">Reporter</th>
+        <th class="p-2">Location</th>
+        <th class="p-2">Severity</th>
+        <th class="p-2 cursor-pointer" onclick="sortTable('time')">Time</th>
+      </tr>
+    </thead>
+    <tbody id="alertTable" class="divide-y divide-gray-200"></tbody>
+  </table>
+</div>
+
+
+  <!-- MINI MAP -->
+  <div class="bg-white rounded-2xl shadow-lg p-5 mb-12">
+    <h2 class="text-xl font-semibold text-blue-800 mb-4"><i class="fas fa-map-marked-alt mr-2"></i>Alert Map Preview</h2>
+    <div id="map" style="height: 350px;" class="rounded-xl"></div>
+  </div>
+
+</main>
+
+<!-- FOOTER -->
+<footer class="bg-blue-900 text-gray-200 text-center py-5 mt-12">
+  <p>© 2025 PRALAY | Coastal Hazard Monitoring Network</p>
+</footer>
+
+<script>
+  // Initial alerts
+  let alerts = [
+    { id:1, hazard:"Tsunami", reporter:"Arun Kumar", location:"8.2,77.5", coords:[8.2,77.5], severity:"high", time:"2025-10-07 10:15", description:"Large tsunami detected near coast."},
+    { id:2, hazard:"Coastal Flooding", reporter:"Meera Nair", location:"11.3,75.8", coords:[11.3,75.8], severity:"medium", time:"2025-10-07 09:45", description:"Flooding due to heavy rains."},
+    { id:3, hazard:"High Waves", reporter:"Ravi Das", location:"15.4,73.8", coords:[15.4,73.8], severity:"low", time:"2025-10-06 18:30", description:"Waves up to 2m reported."}
+  ];
+
+  const tbody = document.getElementById("alertTable");
+
+  // Populate table
+ function populateTable(filtered = alerts) {
+  const tbody = document.getElementById("alertTable");
+  tbody.innerHTML = "";
+
+  filtered.forEach((a, i) => {
+    // Severity class without animation
+    const sevClass = a.severity === 'high' ? 'severity-high' :
+                     a.severity === 'medium' ? 'severity-medium' :
+                     'severity-low';
+
+    tbody.innerHTML += `
+      <tr class="hover:bg-gray-50 transition cursor-pointer" onclick="showAlert(${a.id})">
+        <td class="p-2">${i + 1}</td>
+        <td class="p-2">${a.hazard}</td>
+        <td class="p-2">${a.reporter}</td>
+        <td class="p-2">${a.location}</td>
+        <td class="p-2 font-semibold ${sevClass} text-center rounded-lg">${a.severity.toUpperCase()}</td>
+        <td class="p-2">${a.time}</td>
+      </tr>
+    `;
+  });
+
+  // Update summary cards
+  document.getElementById("activeAlerts").innerText = alerts.filter(a => a.severity === "high").length;
+  document.getElementById("underReview").innerText = alerts.filter(a => a.severity === "medium").length;
+  document.getElementById("resolvedAlerts").innerText = alerts.filter(a => a.severity === "low").length;
+}
+
+
+  // Map initialization
+  let map;
+  function initMap() {
+    map = L.map('map').setView([13.0,80.0],5);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{ attribution:'&copy; OpenStreetMap contributors' }).addTo(map);
+    renderMapMarkers(alerts);
+  }
+
+  function renderMapMarkers(list){
+    map.eachLayer(l=>{ if(l instanceof L.CircleMarker) map.removeLayer(l); });
+    list.forEach(a=>{
+      const color = a.severity==='high'?'red':a.severity==='medium'?'orange':'green';
+      L.circleMarker(a.coords,{color, fillColor: color, fillOpacity:0.6, radius:10})
+      .addTo(map)
+      .bindPopup(`<strong>${a.hazard}</strong><br>Reporter: ${a.reporter}<br>Severity: ${a.severity.toUpperCase()}<br>${a.description}`);
+    });
+  }
+
+  // Show alert details
+  function showAlert(id){
+    const a = alerts.find(x=>x.id===id);
+    alert(`Hazard: ${a.hazard}\nReporter: ${a.reporter}\nLocation: ${a.location}\nSeverity: ${a.severity}\nTime: ${a.time}\nDescription: ${a.description}`);
+  }
+
+  // Filter alerts
+  function filterAlerts(sev){
+    if(sev==='all') populateTable(alerts);
+    else populateTable(alerts.filter(a=>a.severity===sev));
+    renderMapMarkers(sev==='all'?alerts:alerts.filter(a=>a.severity===sev));
+  }
+
+  // Search
+  document.getElementById("searchInput").addEventListener("input", function(){
+    const val = this.value.toLowerCase();
+    const filtered = alerts.filter(a=>a.hazard.toLowerCase().includes(val)||a.reporter.toLowerCase().includes(val));
+    populateTable(filtered);
+    renderMapMarkers(filtered);
+  });
+
+  // Export CSV
+  function exportCSV(){
+    let csv = "ID,Hazard,Reporter,Location,Severity,Time,Description\n";
+    alerts.forEach(a=>csv+=`${a.id},${a.hazard},${a.reporter},${a.location},${a.severity},${a.time},"${a.description}"\n`);
+    const blob = new Blob([csv],{type:'text/csv'});
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download='alerts.csv'; link.click();
+  }
+
+  // Table sorting
+  function sortTable(col){
+    const sorted = [...alerts].sort((a,b)=>{
+      if(col==='id') return a.id-b.id;
+      if(col==='hazard') return a.hazard.localeCompare(b.hazard);
+      if(col==='reporter') return a.reporter.localeCompare(b.reporter);
+      if(col==='time') return new Date(a.time)-new Date(b.time);
+    });
+    populateTable(sorted); renderMapMarkers(sorted);
+  }
+
+  // Simulate live updates
+  function addRandomAlert(){
+    const hazards = ["Tsunami","High Waves","Coastal Flood","Storm Surge"];
+    const reporters = ["Arun Kumar","Meera Nair","Ravi Das","Anjali Singh"];
+    const severity = ["high","medium","low"];
+    const coords = [[8.2,77.5],[11.3,75.8],[15.4,73.8],[9.8,76.5]];
+    const idx = Math.floor(Math.random()*hazards.length);
+    const now = new Date(); const timeStr = now.toISOString().slice(0,16).replace("T"," ");
+    const newAlert = {
+      id: alerts.length+1,
+      hazard: hazards[idx],
+      reporter: reporters[idx],
+      location: coords[idx].join(","),
+      coords: coords[idx],
+      severity: severity[Math.floor(Math.random()*3)],
+      time: timeStr,
+      description: "Automatically generated alert for demo."
+    };
+    alerts.unshift(newAlert);
+    populateTable(); renderMapMarkers(alerts);
+    if(newAlert.severity==="high") playNotification(newAlert);
+  }
+
+  function playNotification(alert){
+    const audio = new Audio("https://actions.google.com/sounds/v1/alarms/alarm_clock.ogg");
+    audio.play();
+    alert(`🚨 High Alert!\nHazard: ${alert.hazard}\nLocation: ${alert.location}`);
+  }
+
+  window.onload = ()=>{
+    populateTable(); initMap();
+    setInterval(addRandomAlert, 15000); // New alert every 15 seconds for live demo
+  }
+
+</script>
+</body>
+</html>

@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PRALAY | Official Coastal Monitoring Dashboard</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <!-- Icons -->
+  <script src="https://kit.fontawesome.com/a076d05399.js" crossorigin="anonymous"></script>
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(to right, #e0f2fe, #f0f9ff);
+      color: #1e293b;
+    }
+    #map {
+      height: 380px;
+      border-radius: 16px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.1);
+    }
+    .card {
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+    }
+    .severity-high {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+    }
+    .severity-medium {
+      background: linear-gradient(135deg, #facc15, #eab308);
+      color: white;
+    }
+    .severity-low {
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      color: white;
+    }
+  </style>
+</head>
+
+<body class="overflow-x-hidden">
+
+  <!-- HEADER -->
+  <header class="bg-blue-900 text-white py-4 fixed w-full top-0 shadow-lg z-40">
+    <div class="max-w-7xl mx-auto flex justify-between items-center px-6">
+      <h1 class="text-2xl font-bold">🌊 PRALAY | Official Dashboard</h1>
+      <nav class="space-x-6 text-sm">
+        <a href="../index.html" class="hover:text-blue-300">Home</a>
+        <a href="./citizen.html" class="hover:text-blue-300">Citizen Portal</a>
+        <a href="../social/feed.html" class="hover:text-blue-300">Social Feed</a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="pt-28 px-6 max-w-7xl mx-auto">
+
+    <!-- SUMMARY CARDS -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-10">
+      <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+        <i class="fas fa-broadcast-tower text-blue-700 text-3xl mb-2"></i>
+        <h3 class="font-semibold text-lg">Active Alerts</h3>
+        <p id="activeAlerts" class="text-3xl font-bold text-blue-800 mt-2">0</p>
+      </div>
+
+      <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+        <i class="fas fa-spinner text-yellow-600 text-3xl mb-2 animate-spin"></i>
+        <h3 class="font-semibold text-lg">Under Review</h3>
+        <p id="underReview" class="text-3xl font-bold text-yellow-700 mt-2">0</p>
+      </div>
+
+      <div class="card bg-white rounded-2xl p-6 flex flex-col items-center shadow-md">
+        <i class="fas fa-check-circle text-green-600 text-3xl mb-2"></i>
+        <h3 class="font-semibold text-lg">Resolved</h3>
+        <p id="resolvedAlerts" class="text-3xl font-bold text-green-700 mt-2">0</p>
+      </div>
+    </section>
+
+    <!-- MAP + ALERT TABLE -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+
+      <!-- MAP SECTION -->
+      <div class="bg-white rounded-2xl shadow-lg p-5">
+        <h2 class="text-xl font-semibold text-blue-800 mb-4">
+          <i class="fas fa-map-marked-alt mr-2"></i>Coastal Hazard Map
+        </h2>
+        <div id="map"></div>
+      </div>
+
+      <!-- ALERT TABLE -->
+      <div class="bg-white rounded-2xl shadow-lg p-5 overflow-hidden">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="text-xl font-semibold text-blue-800">
+            <i class="fas fa-exclamation-triangle mr-2"></i>Active Reports
+          </h2>
+          <button id="refreshBtn" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm">
+            🔄 Refresh
+          </button>
+        </div>
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-blue-100 text-blue-900">
+            <tr>
+              <th class="p-2">#</th>
+              <th class="p-2">Hazard</th>
+              <th class="p-2">Reporter</th>
+              <th class="p-2">Location</th>
+              <th class="p-2">Severity</th>
+            </tr>
+          </thead>
+          <tbody id="alertTable" class="divide-y divide-gray-200">
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow-lg p-5 mb-12">
+  <div class="flex justify-between items-center mb-4">
+    <h2 class="text-xl font-semibold text-blue-800">
+      <i class="fab fa-twitter mr-2"></i>Recent Social Media Updates
+    </h2>
+    <button id="refreshSocialBtn" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg text-sm">
+      🔄 Refresh
+    </button>
+  </div>
+  <div id="socialFeed" class="space-y-4 max-h-72 overflow-y-auto">
+    <!-- Example feed items -->
+    <div class="border-l-4 border-blue-400 bg-blue-50 p-3 rounded-md shadow-sm">
+      <p class="text-gray-800"><strong>@OceanWatcher:</strong> High waves reported near Chennai coast. Mariners advised caution. 🌊</p>
+      <span class="text-xs text-gray-500">2 hours ago</span>
+    </div>
+    <div class="border-l-4 border-yellow-400 bg-yellow-50 p-3 rounded-md shadow-sm">
+      <p class="text-gray-800"><strong>@CoastalAlert:</strong> Flood warning issued for low-lying areas in Kerala. #Monsoon2025</p>
+      <span class="text-xs text-gray-500">5 hours ago</span>
+    </div>
+    <div class="border-l-4 border-red-400 bg-red-50 p-3 rounded-md shadow-sm">
+      <p class="text-gray-800"><strong>@WeatherDept:</strong> Tsunami alert cleared for Andaman coast. Normal conditions resume.</p>
+      <span class="text-xs text-gray-500">1 day ago</span>
+    </div>
+  </div>
+</section>
+
+<section class="bg-white rounded-2xl shadow-lg p-5 mb-12">
+  <h2 class="text-xl font-semibold text-blue-800 mb-4">
+    <i class="fas fa-tasks mr-2"></i>Team Task Assignment
+  </h2>
+  
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+
+    <!-- Assign Task Form -->
+    <div class="bg-gray-50 rounded-lg p-4 shadow-sm">
+      <h3 class="font-semibold mb-3">Assign New Task</h3>
+      <form id="taskForm" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium">Team</label>
+          <select id="teamSelect" class="w-full border rounded px-3 py-2">
+            <option value="Team Alpha">Team Alpha</option>
+            <option value="Team Bravo">Team Bravo</option>
+            <option value="Team Charlie">Team Charlie</option>
+            <option value="Team Delta">Team Delta</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Task</label>
+          <input type="text" id="taskInput" class="w-full border rounded px-3 py-2" placeholder="Enter task description" required>
+        </div>
+        <div>
+          <label class="block text-sm font-medium">Severity</label>
+          <select id="severitySelect" class="w-full border rounded px-3 py-2">
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <button type="submit" class="bg-blue-700 hover:bg-blue-800 text-white px-4 py-2 rounded-lg">Assign Task</button>
+      </form>
+    </div>
+
+    <!-- Team Task Status -->
+    <div class="bg-gray-50 rounded-lg p-4 shadow-sm">
+      <h3 class="font-semibold mb-3">Team Task Status</h3>
+      <div id="teamTasks" class="space-y-3 max-h-64 overflow-y-auto">
+        <!-- Dynamic task cards -->
+      </div>
+    </div>
+
+  </div>
+</section>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="bg-blue-900 text-gray-200 text-center py-5">
+    <p>© 2025 PRALAY | Coastal Hazard Monitoring Network</p>
+  </footer>
+
+  <!-- SCRIPT -->
+  <script>
+    let map;
+    let alerts = [
+      { id: 1, hazard: "Tsunami", reporter: "Arun Kumar", coords: [8.2, 77.5], severity: "high" },
+      { id: 2, hazard: "Coastal Flooding", reporter: "Meera Nair", coords: [11.3, 75.8], severity: "medium" },
+      { id: 3, hazard: "High Waves", reporter: "Ravi Das", coords: [15.4, 73.8], severity: "low" }
+    ];
+
+    // Initialize map
+    function initMap() {
+      map = L.map('map').setView([13.0, 80.0], 5);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(map);
+      loadMarkers();
+    }
+
+    // Load markers with color codes
+    function loadMarkers() {
+      alerts.forEach(a => {
+        const color = a.severity === "high" ? "red" : a.severity === "medium" ? "orange" : "green";
+        const marker = L.circleMarker(a.coords, {
+          color,
+          fillColor: color,
+          fillOpacity: 0.6,
+          radius: 10
+        }).addTo(map);
+
+        marker.bindPopup(`
+          <strong>${a.hazard}</strong><br>
+          Reporter: ${a.reporter}<br>
+          Severity: ${a.severity.toUpperCase()}
+        `);
+      });
+    }
+
+    // Load table dynamically
+    function populateTable() {
+      const tbody = document.getElementById("alertTable");
+      tbody.innerHTML = "";
+      alerts.forEach((a, i) => {
+        const severityClass = a.severity === "high" ? "severity-high" : a.severity === "medium" ? "severity-medium" : "severity-low";
+        tbody.innerHTML += `
+          <tr class="${severityClass} hover:opacity-90 transition">
+            <td class="p-2">${i + 1}</td>
+            <td class="p-2">${a.hazard}</td>
+            <td class="p-2">${a.reporter}</td>
+            <td class="p-2">${a.coords.join(", ")}</td>
+            <td class="p-2 font-semibold uppercase">${a.severity}</td>
+          </tr>
+        `;
+      });
+
+      // Stats update
+      document.getElementById("activeAlerts").innerText = alerts.length;
+      document.getElementById("underReview").innerText = 2;
+      document.getElementById("resolvedAlerts").innerText = 5;
+    }
+
+    // Refresh data
+    document.getElementById("refreshBtn").addEventListener("click", () => {
+      alert("🔄 Data refreshed with latest citizen reports!");
+      populateTable();
+    });
+
+    window.onload = () => {
+      initMap();
+      populateTable();
+    };
+
+     document.getElementById("refreshSocialBtn").addEventListener("click", () => {
+    alert("🔄 Social media feed refreshed!");
+    const feed = document.getElementById("socialFeed");
+    feed.innerHTML = `
+      <div class="border-l-4 border-blue-400 bg-blue-50 p-3 rounded-md shadow-sm">
+        <p class="text-gray-800"><strong>@OceanWatcher:</strong> New alert: High tides expected tomorrow along Mumbai coast. 🌊</p>
+        <span class="text-xs text-gray-500">Just now</span>
+      </div>
+      <div class="border-l-4 border-yellow-400 bg-yellow-50 p-3 rounded-md shadow-sm">
+        <p class="text-gray-800"><strong>@CoastalGuard:</strong> Coastal cleanup drive ongoing in Goa. Volunteers welcomed! 🧹</p>
+        <span class="text-xs text-gray-500">10 mins ago</span>
+      </div>
+    `;
+  });
+
+  const teamTasksData = {
+    "Team Alpha": [],
+    "Team Bravo": [],
+    "Team Charlie": [],
+    "Team Delta": []
+  };
+
+  const teamTasksContainer = document.getElementById("teamTasks");
+
+  function renderTeamTasks() {
+    teamTasksContainer.innerHTML = "";
+    for (const team in teamTasksData) {
+      teamTasksData[team].forEach((task, idx) => {
+        const card = document.createElement("div");
+        card.className = `p-3 rounded-lg shadow-sm ${
+          task.severity === "high" ? "severity-high" : task.severity === "medium" ? "severity-medium" : "severity-low"
+        }`;
+        card.innerHTML = `<strong>${team}</strong> - ${task.task} <span class="text-xs ml-2">[${task.status}]</span>`;
+        teamTasksContainer.appendChild(card);
+      });
+    }
+  }
+
+  // Handle new task submission
+  document.getElementById("taskForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const team = document.getElementById("teamSelect").value;
+    const taskDesc = document.getElementById("taskInput").value;
+    const severity = document.getElementById("severitySelect").value;
+
+    // Add task to team
+    teamTasksData[team].push({ task: taskDesc, severity, status: "assigned" });
+    renderTeamTasks();
+
+    // Reset form
+    e.target.reset();
+  });
+
+  // Simulate live updates for tasks
+  setInterval(() => {
+    for (const team in teamTasksData) {
+      teamTasksData[team].forEach(task => {
+        if (task.status === "assigned") task.status = "in-progress";
+        else if (task.status === "in-progress") task.status = "completed";
+      });
+    }
+    renderTeamTasks();
+  }, 15000); // every 15s, task progresses
+  </script>
+
+</body>
+</html>
